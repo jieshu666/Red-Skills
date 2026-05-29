@@ -1,0 +1,33 @@
+.DS_Store
+*.log
+logs/
+tmp/
+temp/
+
+# Local/generated outputs
+xhs-output/
+**/xhs-output/
+**/output.png
+**/output-*.png
+**/header.html
+**/header-*.html
+**/assets/source-*.png
+
+# Local runtime state and private account memory
+.env
+.env.*
+*.local
+xiaohongshu-ops/knowledge-base/**
+!xiaohongshu-ops/knowledge-base/
+!xiaohongshu-ops/knowledge-base/README.md
+
+# PilotDeck local credentials/state
+server-token
+*.token
+*.cookie
+*.session
+
+# Dependencies and caches
+node_modules/
+.cache/
+.turbo/
