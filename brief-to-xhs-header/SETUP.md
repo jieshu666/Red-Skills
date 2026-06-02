@@ -1,52 +1,48 @@
-# XHS Header Generator — Setup Guide (PilotDeck)
+# XHS Header Generator — Setup Guide
 
 One-click generate Xiaohongshu (小红书) header images from a brief:
 search the web, screenshot pages, compose HTML layout, render PNG, push to Figma.
 
 ## Prerequisites
 
-- [PilotDeck](https://github.com/pilotdeck/pilotdeck) installed
+- Codex or compatible local agent runtime
 - Google Chrome (for headless screenshots)
 - Node.js 22+
 
 ## Step 1: Copy files
 
 ```bash
-mkdir -p ~/.pilotdeck/skills/brief-to-xhs-header
-cp -r skills/brief-to-xhs-header/* ~/.pilotdeck/skills/brief-to-xhs-header/
+mkdir -p ~/.codex/skills/brief-to-xhs-header
+cp -r skills/brief-to-xhs-header/* ~/.codex/skills/brief-to-xhs-header/
 ```
 
-## Step 2: Configure pilotdeck.yaml
+## Step 2: Configure Runtime
 
-Ensure your `~/.pilotdeck/pilotdeck.yaml` has a model provider configured. The skill uses PilotDeck's built-in `web_search` and `bash` tools.
+Ensure your local runtime has a model provider configured. The skill uses the available search and shell tools exposed by the runtime.
 
 ## Step 3: Test
 
 ```bash
-# Start PilotDeck and send a test message:
+# Start a Codex session and send a test message:
 # "帮我生成一张 VoxCPM2 的小红书头图，搜一下相关信息然后截图 GitHub 页面"
 ```
 
 Output PNG will be at `./xhs-output/output.png` (direct mode) or `/tmp/xhs-workspace/header/output.png` (orchestration mode).
 
-## Chrome path
+## Browser safety
 
-The skill assumes Chrome is at the macOS default path:
+For Xiaohongshu pages, use Computer Use with the user's currently visible Chrome
+only. Do not start Chrome headless, Playwright, Puppeteer, browser-use, system
+Chrome automation, or any new automated browser session.
 
-```
-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-```
-
-On Linux, change the path in your prompt to:
-
-```
-google-chrome --headless=new --disable-gpu --no-sandbox --screenshot=...
-```
+For non-Xiaohongshu local rendering, prefer the runtime's available artifact or
+image rendering workflow. If unavailable, fall back to a manual preview instead
+of introducing browser automation that could be mistaken for Xiaohongshu access.
 
 ## Figma integration (optional)
 
 If you have a Figma MCP server configured, the skill can push designs to Figma.
-Configure the Figma MCP server in your PilotDeck MCP settings.
+Configure the Figma MCP server in your local runtime settings.
 
 ## Troubleshooting
 
@@ -59,8 +55,7 @@ Configure the Figma MCP server in your PilotDeck MCP settings.
 ## File structure
 
 ```
-~/.pilotdeck/
-├── pilotdeck.yaml                        ← config
+~/.codex/
 └── skills/
     └── brief-to-xhs-header/
         ├── SKILL.md                      ← design rules + recipes

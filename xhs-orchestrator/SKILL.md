@@ -11,6 +11,12 @@ description: >-
 
 收到用户话题后，先交互确认需求，再编排执行。**不要假设用户想要什么，要问。**
 
+## 小红书站内安全约束
+
+- 小红书站内搜索、详情页浏览、登录、发布、审核只允许使用 Computer Use 操作用户当前可见 Chrome。
+- 禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。
+- 若 Computer Use 无法操作当前 Chrome，停止并说明阻塞；不得切换到 headless/Playwright 兜底。
+
 ## 子技能清单
 
 | ID | 职责 |
@@ -64,11 +70,11 @@ router 已将你切换为编排主 agent——你不能直接执行 `bash`、`we
 步骤 1. 用 bash 创建目录：mkdir -p /tmp/xhs-workspace/assets
 步骤 2. 用 web_search 搜索 "{topic} latest"，从结果摘要中提取 3-5 条信息
 步骤 3. 立即用 write_file 保存到 /tmp/xhs-workspace/posts.md（格式见下方）
-步骤 4. 从搜索结果中选 1 个最有代表性的 URL，用 bash 截图：
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-          --headless=new --screenshot=/tmp/xhs-workspace/assets/source-1.png \
-          --window-size=1000,800 --disable-gpu --force-device-scale-factor=2 \
-          "<URL>"
+步骤 4. 从搜索结果中选 1 个最有代表性的非小红书 URL，可按普通网页素材规则截图。
+        如果代表性 URL 属于 xiaohongshu.com / creator.xiaohongshu.com：
+        - 禁止用 bash、headless、Playwright、系统 Chrome 自动化截图或访问
+        - 必须改用 Computer Use 操作用户当前可见 Chrome
+        - 如果当前不可用，跳过截图，但 posts.md 必须保留文字素材
 步骤 5. 回复文件路径和截图数量
 
 关键约束（违反则任务失败）：
@@ -114,11 +120,10 @@ posts.md 格式：
    - 禁止用 radial-gradient、glass-morphism、neon glow 等 AI 风效果
    - 禁止用 emoji 直接写在 HTML 中（用 HTML entity 如 &#128293;）
    - 图片引用用相对路径 assets/source-1.png
-6. 用 Chrome headless 渲染 PNG：
-   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-     --headless=new --screenshot=/tmp/xhs-workspace/header/output.png \
-     --window-size=1242,1660 --disable-gpu --force-device-scale-factor=1 \
-     "file:///tmp/xhs-workspace/header/header.html"
+6. 渲染本地 HTML 为 PNG：
+   - 优先调用 `brief-to-xhs-header` skill 的既有渲染流程产出 `/tmp/xhs-workspace/header/output.png`
+   - 本编排 skill 不手写 Chrome/headless/Playwright 命令
+   - 不访问小红书站点，不新建自动化浏览器会话
 7. 用 bash 确认 output.png 存在且大小合理：
    ls -la /tmp/xhs-workspace/header/output.png
 
@@ -172,28 +177,23 @@ posts.md 格式：
 
 严格按以下步骤操作，每步必须调用真实 tool：
 
-步骤 1. browser_navigate 打开 https://creator.xiaohongshu.com/publish/publish
-步骤 2. browser_snapshot 确认页面已加载且已登录
-        如果 URL 含 "login" → 未登录，终止并报告
-步骤 2b. 页面默认在"上传视频"标签。用 browser_evaluate 切换到"上传图文"：
-         expression: "document.querySelectorAll('span.title').forEach(el => { if (el.textContent.trim() === '上传图文') el.click(); }); 'switched'"
-         （注意：不要用 browser_click 点击标签 ref，会超时。必须用 browser_evaluate。）
-步骤 2c. browser_snapshot 确认已切换到图文上传界面（应看到"拖拽或点击上传"区域）
-步骤 3. browser_click 点击上传区域（拖拽上传或图片上传的可点击区域）
-        这会触发文件选择对话框。响应中会出现 "File chooser" modal state 提示
-步骤 4. browser_file_upload paths=["/tmp/xhs-workspace/header/output.png"]
-        必须在步骤 3 触发 file chooser 之后才能调用，否则会报 "no modal state" 错误
-步骤 5. browser_wait_for time=3（等待上传完成）
-步骤 6. browser_snapshot 确认图片已上传（看到缩略图）
-步骤 7. browser_click 标题输入框 → browser_type 输入标题
-步骤 8. browser_click 正文区域 → browser_type 输入正文
-步骤 9. browser_take_screenshot 截图确认
+步骤 1. 用 Computer Use 读取当前可见 Chrome 状态
+步骤 2. 在当前 Chrome 地址栏打开 https://creator.xiaohongshu.com/publish/publish
+步骤 3. 再次读取窗口状态，确认页面已加载且已登录
+        如果 URL 含 "login" 或看到登录/二维码 → 未登录，终止并报告
+步骤 4. 如果页面默认在"上传视频"标签，用可见 UI 点击或键盘导航切换到"上传图文"
+步骤 5. 用 Computer Use 点击上传区域，使用当前 Chrome/系统文件选择器选择 /tmp/xhs-workspace/header/output.png
+步骤 6. 等待上传完成，并用 Computer Use 确认图片缩略图可见
+步骤 7. 点击标题输入框，用 Computer Use 输入或粘贴标题
+步骤 8. 点击正文区域，用 Computer Use 输入或粘贴正文
+步骤 9. 用 Computer Use 截图/窗口状态确认
 
 关键约束（违反则任务失败）：
 - 绝对不要点击「发布」按钮
+- 小红书站内操作只允许 Computer Use 操作当前可见 Chrome
+- 禁止使用 headless/Playwright/Puppeteer/browser-use/Node REPL 浏览器自动化/系统 Chrome 自动化访问小红书
 - 不要用 bash 搜索文件，图片路径已确认存在
 - 最多 12 次 tool call
-- 不要用 browser_evaluate 让 input[type=file] 可见——这不会触发 file chooser
 ```
 
 ### 编排模式汇总报告
@@ -388,7 +388,7 @@ Agent：好的，开始发布流程。
 | Figma 推送 | 失败不阻塞流程，标注「Figma 推送失败，头图 PNG 可用」 |
 | 登录 | 扫码超时 → 暂停，告知用户重新触发 |
 | 发布 | upload 失败重试 1 次；fill 失败切备用方案 |
-| 审核 | `browser_screenshot` 失败 → 标注「建议人工确认」 |
+| 审核 | Computer Use 截图/状态读取失败 → 标注「建议人工确认」 |
 
 **保留进度**：每步完成后记录状态，中途失败从断点恢复。
 
@@ -403,14 +403,14 @@ Agent：好的，开始发布流程。
 | bash 截图 GitHub | ✅ 稳定 | 无 |
 | bash 渲染 HTML→PNG | ✅ 稳定 | 无 |
 | bash 写入 HTML 文件 | ⚠️ heredoc 超时 | 用 python3 写文件替代 |
-| browser-use 登录检查 | ✅ 稳定 | 无 |
-| browser-use 上传图片 | ⚠️ 需定位 file input | 先 screenshot 确认页面状态 |
-| browser-use 填标题正文 | ⚠️ selector 易失效 | 先 screenshot 获取最新页面状态 |
+| Computer Use 登录检查 | ✅ 可复用真实 Chrome 登录态 | 需当前 Chrome 可见 |
+| Computer Use 上传图片 | ⚠️ 需系统文件选择器可操作 | 先确认页面状态 |
+| Computer Use 填标题正文 | ⚠️ 输入框焦点可能丢失 | 先确认页面状态 |
 
 ### 关键教训
 
-1. **bash 工具可靠，browser-use 需要强约束**：bash 调用 Chrome headless 非常稳定；browser-use 多步操作容易被模型错误使用
-2. **使用 Playwright selector 定位元素**：browser-use MCP 使用 Playwright 选择器，操作前先 screenshot 确认页面状态
+1. **小红书站内只走 Computer Use**：复用用户当前可见 Chrome 登录态，避免新自动化会话触发风控
+2. **页面操作前先确认状态**：用 Computer Use 窗口树/截图确认页面、按钮、输入框和上传区域
 3. **单步执行原则**：每次只执行一个 tool call，等返回后再下一步
 
 ## 核心约束
@@ -420,7 +420,7 @@ Agent：好的，开始发布流程。
 1. **先交互后执行** —— 收到话题后先询问用户需求，不直接开始
 2. **绝对不自动点击「发布」按钮** —— 所有路径停在发布按钮前
 3. **文案必须用户确认** —— 自动生成的标题/正文展示给用户确认后才发布
-4. **所有浏览器操作通过 browser-use MCP** —— 不使用系统浏览器
+4. **所有小红书站内浏览器操作通过 Computer Use 操作当前可见 Chrome** —— 不使用 headless/Playwright/browser-use/新建自动化浏览器会话
 5. **每步真实 tool call** —— 禁止文本中假装已完成操作
 
 ### 编排模式

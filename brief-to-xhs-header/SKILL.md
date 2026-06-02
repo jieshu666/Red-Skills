@@ -58,20 +58,15 @@ When the brief calls for a "组图" (image set), plan 2-4 images upfront:
 
 Two primary methods — use whichever fits the source better.
 
-### Method A: Chrome Headless Screenshot (preferred for most sources)
+### Method A: Visible Chrome Screenshot
 
-Directly screenshot any public web page. Works universally — no parsing needed.
+For web page screenshots, use Computer Use to operate the user's currently
+visible Chrome window. Do not start Chrome headless, Playwright, Puppeteer,
+browser-use, or any new automated browser session for Xiaohongshu pages.
 
-```bash
-mkdir -p ./xhs-output/assets
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless=new --screenshot=./xhs-output/assets/source-1.png \
-  --window-size=900,600 --disable-gpu --force-device-scale-factor=2 \
-  "<URL>"
-```
-
-Use `--force-device-scale-factor=2` for crisp retina screenshots.
-Use `--window-size` to crop: `900,600` for landscape, `600,900` for portrait.
+For non-Xiaohongshu public pages, prefer existing safe screenshot utilities in
+the runtime when available; otherwise use visible Chrome through Computer Use or
+skip the screenshot and preserve text/source notes.
 
 **Screenshot completeness rules (CRITICAL — source screenshots must be fully visible):**
 
@@ -144,14 +139,14 @@ Extract with Python/regex from the HTML:
 - Search pages (`/search?q=...`) require browser JS verification — `curl` fails
 - Profile pages work reliably
 - If blocked, fall back to Method A or `web_search`
-- If bash/curl is denied, use `web_fetch` to get the page HTML, or use
-  browser-use MCP tools to capture the profile page visually
+- If bash/curl is denied, use available web fetch/search tools or ask the user
+  to provide the source screenshot manually.
 
 ### Method C: Search for topic-based research
 
 When the brief specifies a topic (not a specific URL/account):
 
-1. **Search** — use `web_search` tool (PilotDeck 内置)
+1. **Search** — use the available web search tool
    - As last resort: `bash` with `curl` to search API directly
 2. **Screenshot** — use Chrome headless (Method A) on the best URLs from results
 3. **Extract** — pull key quotes/numbers from search results for overlay text
@@ -716,49 +711,27 @@ Before writing the HTML, verify it includes:
 - [ ] `overflow: hidden` on body
 - [ ] All images use relative paths to `./xhs-output/assets/`
 - [ ] No external dependencies besides Google Fonts
-- [ ] All emoji as HTML entities (e.g. `&#128293;`) not raw emoji (Chrome headless may not render them)
+- [ ] All emoji as HTML entities (e.g. `&#128293;`) not raw emoji
 
 ## Step 3: Render to PNG
 
-Screenshot the HTML with Chrome headless:
-
-```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless=new \
-  --screenshot=./xhs-output/output.png \
-  --window-size=<WIDTH>,<HEIGHT> \
-  --disable-gpu \
-  --force-device-scale-factor=1 \
-  "file://$(pwd)/xhs-output/header.html"
-```
+Render the HTML through the available local artifact/rendering workflow for this
+skill. Do not add Chrome headless, Playwright, Puppeteer, browser-use, or system
+Chrome automation commands to access Xiaohongshu pages.
 
 **After rendering:** Read the output PNG to verify. If layout is broken (overlap,
 clipping, misalignment), fix the HTML and re-render. Iterate until it looks right.
 
-### Fallback: Render via browser-use MCP (when Bash is denied)
+### Fallback: Manual Preview
 
-If bash permissions are unavailable (e.g. running as a sub-agent),
-use the built-in browser-use MCP tools as an alternative rendering pipeline:
-
-1. Write the HTML file using `write_file` tool (see 方案 4 above)
-2. Navigate to it via browser-use MCP `browser_navigate`
-3. Screenshot the page via browser-use MCP `browser_screenshot`
-4. Save the screenshot content to `./xhs-output/output.png`
-
-This also works for source material screenshots (Step 1 Method A).
+If local rendering is unavailable, save the HTML and ask the user to preview it
+locally, or use a non-Xiaohongshu local file preview capability provided by the
+runtime. Do not use browser automation to access Xiaohongshu pages.
 
 ### Multi-Image Sets
 
-For image sets, render each HTML file separately:
-
-```bash
-for i in 1 2 3; do
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-    --headless=new --screenshot=./xhs-output/output-$i.png \
-    --window-size=1242,1660 --disable-gpu --force-device-scale-factor=1 \
-    "file://$(pwd)/xhs-output/header-$i.html"
-done
-```
+For image sets, render each HTML file separately through the same local
+artifact/rendering workflow and verify every PNG.
 
 ### Retina Output (optional)
 

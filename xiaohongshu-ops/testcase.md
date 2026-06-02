@@ -1,7 +1,7 @@
 # xiaohongshu-ops 新增功能 Smoke Test（2026-03-19）
 
 ## 测试环境
-- Browser: PilotDeck browser-use MCP（Playwright）
+- Browser: Computer Use 操作用户当前可见 Chrome
 - 站点: `https://www.xiaohongshu.com`
 - 测试方式: 手工执行最小闭环（采样→分析→写入知识库）
 

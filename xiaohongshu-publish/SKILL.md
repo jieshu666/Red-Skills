@@ -1,6 +1,6 @@
 ---
 name: xiaohongshu-publish
-description: "小红书最简图文发布技能。读取用户指定路径的图片上传到小红书，填入标题和正文，停在发布按钮前等待用户确认。所有浏览器操作通过 browser-use MCP 完成。"
+description: "小红书最简图文发布技能。读取用户指定路径的图片上传到小红书，填入标题和正文，停在发布按钮前等待用户确认。小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome 窗口。"
 ---
 
 # 小红书最简图文发布
@@ -26,105 +26,58 @@ description: "小红书最简图文发布技能。读取用户指定路径的图
 
 ## 核心规则
 
-- **所有浏览器操作通过 browser-use MCP（Playwright）完成。**
+- **所有小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome 窗口完成。**
+- **禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。**
+- 若 Computer Use 无法操作当前 Chrome，停止并说明阻塞，不得切换到 headless/Playwright 兜底。
 - **绝对不点击「发布」按钮。**
-- 每步最多重试 1 次，仍失败则 `browser_take_screenshot` 截图汇报用户。
+- 每步最多重试 1 次，仍失败则用 Computer Use 截图/窗口状态汇报用户。
 - **如果 prompt 已给出图片路径，不要用 bash 验证，直接上传。**
 
 ## 执行约束（极其重要）
 
 **你必须通过调用 tool 来完成每一步操作。禁止在文本中"假装"已经完成了操作。**
 
-- 每一步都必须产生真实的 tool call（browser-use MCP 等）。
+- 每一步都必须产生真实的 Computer Use tool call。
 - 在收到 tool 返回结果之前，不要声称该步骤已完成。
 - 如果你发现自己在文字中描述"已上传"、"已填写"等，但没有先调用对应的 tool，那你做错了。
 - **每次只执行一步操作**，等待结果后再执行下一步。不要在单次回复中规划所有步骤。
 
-## Browser-use MCP 工具速查
+## Computer Use 操作规则
 
-本 skill 使用 Playwright MCP server（`browser-use`）提供的浏览器工具。
-PilotDeck 中实际的工具名称带 `mcp__browser-use__` 前缀，请从可用工具列表中确认具体名称。常用工具：
+本 skill 只允许使用 Computer Use 操作用户当前可见 Chrome。常用动作：
 
-- `mcp__browser-use__browser_navigate` — 打开页面（参数 `url`）
-- `mcp__browser-use__browser_take_screenshot` — 页面截图
-- `mcp__browser-use__browser_snapshot` — 获取页面无障碍快照（轻量替代截图）
-- `mcp__browser-use__browser_click` — 点击元素（参数 `element`, `ref`）
-- `mcp__browser-use__browser_type` — 输入文本（参数 `element`, `ref`, `text`）
-- `mcp__browser-use__browser_evaluate` — 执行 JS（参数 `expression`）
-- `mcp__browser-use__browser_file_upload` — 上传文件（参数 `paths`）。**必须先 click 触发文件选择对话框！**
-- `mcp__browser-use__browser_wait_for` — 等待指定秒数（参数 `time`）
-
-注意：下方步骤中使用简写（如 `browser_navigate`），实际调用时请使用可用工具列表中的完整名称（如 `mcp__browser-use__browser_navigate`）。
+- `get_app_state("Google Chrome")` 读取当前窗口状态和可见元素
+- `press_key` 操作地址栏、Tab、回车、复制粘贴等
+- `click` 点击可见元素或坐标
+- `type_text` 输入标题、正文、搜索词等文本
 
 ## 流程
 
 ### Step 1: 打开发布页并切换到"上传图文"
 
-直接打开发布页（会自动跳转到登录页如果未登录）：
-
-```
-browser_navigate → url: "https://creator.xiaohongshu.com/publish/publish"
-```
-
-然后 `browser_snapshot` 确认页面状态。
-
-如果页面 URL 中包含 "login" 或快照中看到二维码/登录表单 → 未登录，终止。
-
-**切换到"上传图文"标签**：页面默认在"上传视频"标签。`browser_click` 直接点击标签 ref 会超时（已知问题），**必须用 `browser_evaluate` 点击**：
-
-```
-browser_evaluate → expression: "document.querySelectorAll('span.title').forEach(el => { if (el.textContent.trim() === '上传图文') el.click(); }); 'switched'"
-```
-
-然后 `browser_snapshot` 确认已切换到"上传图文"界面（应看到"拖拽或点击上传"区域）。
+1. 用 Computer Use 读取当前 Chrome 状态。
+2. 在当前可见 Chrome 的地址栏输入 `https://creator.xiaohongshu.com/publish/publish` 并回车。
+3. 等待页面加载后再次读取窗口状态。
+4. 如果出现登录页、二维码或短信登录，终止并引导用户先登录。
+5. 如果默认在上传视频页，用可见 UI 点击或键盘导航切换到「上传图文」。
 
 ### Step 2: 上传图片
 
-Playwright MCP 的文件上传**必须按以下顺序**，否则会报 "no modal state" 错误：
-
-**2a.** 用 `browser_snapshot` 找到上传区域的 ref。通常是包含 "拖拽或点击上传" 或 "Choose File" 的区域。
-
-**2b.** 用 `browser_click` 点击该上传区域。这会触发浏览器的**文件选择对话框**（file chooser）。
-Playwright 会自动拦截此对话框并设置 modal state。响应中会出现类似 `"[File chooser]: can be handled by browser_file_upload"` 的提示。
-
-**2c.** 此时调用 `browser_file_upload`，传入图片路径：
-
-```
-browser_file_upload → paths: ["<图片绝对路径>"]
-```
-
-**2d.** 用 `browser_wait_for` 等待 3 秒让上传完成，然后 `browser_snapshot` 确认缩略图出现。
-
-**常见错误**：
-- `"The tool browser_file_upload can only be used when there is related modal state present"` → 你没有先 click 触发文件选择器。回到 2b。
-- `"ref does not match"` → ref 已过期，重新 `browser_snapshot` 获取新 ref。
+1. 用 Computer Use 定位可见的上传区域。
+2. 点击上传区域，使用当前 Chrome/系统文件选择器选择本地图片。
+3. 等待缩略图出现后读取窗口状态确认。
+4. 不得使用 Playwright/file_upload 工具。
 
 ### Step 3: 填写标题和正文
 
-E2E 测试已验证 `browser_click` + `browser_type` 可直接生效，无需 JS 注入。
-
-**3a.** 用 `browser_snapshot` 找到标题输入框和正文区域的 ref。
-- 标题框通常是 placeholder 为 "填写标题会有更多赞哦" 的 textbox
-- 正文区域通常是第二个 textbox
-
-**3b.** 填写标题：
-```
-browser_click → target: "<标题ref>", element: "标题输入框"
-browser_type  → target: "<标题ref>", text: "<标题内容>"
-```
-
-**3c.** 填写正文：
-```
-browser_click → target: "<正文ref>", element: "正文输入区域"
-browser_type  → target: "<正文ref>", text: "<正文内容>"
-```
-
-**备用方案**（如果 `browser_type` 不生效）：
-用 `browser_evaluate` + `document.execCommand('insertText', false, '...')` 替代。
+1. 用 Computer Use 定位标题输入框和正文输入区域。
+2. 点击标题框，用 `type_text` 或粘贴输入标题。
+3. 点击正文区域，用 `type_text` 或粘贴输入正文。
+4. 如果输入不生效，重试一次键盘/粘贴路径；仍失败则停手汇报。
 
 ### Step 4: 校验并停手
 
-1. 做最终 `browser_take_screenshot` 截图。
+1. 用 Computer Use 读取最终页面状态或截图。
 
 2. 确认：
    - 图片缩略图可见
@@ -146,29 +99,26 @@ browser_type  → target: "<正文ref>", text: "<正文内容>"
 
 | 故障 | 处理 |
 |------|------|
-| upload 报 "no modal state" | 需要先 `browser_click` 上传区域触发文件选择对话框，再调 `browser_file_upload` |
-| upload 失败 | 重试 1 次；仍失败 `browser_take_screenshot` 截图汇报 |
-| ref 不匹配 | 重新 `browser_snapshot` 获取最新 ref |
+| upload 失败 | 用当前 Chrome UI 重试 1 次；仍失败用 Computer Use 截图/状态汇报 |
+| 元素定位不稳定 | 重新读取 Computer Use 窗口状态，改用键盘导航或坐标点击 |
 | 标题超 20 字 | 提示用户缩短，不截断 |
 | 未登录 | 终止，引导用户先用 xiaohongshu-login 登录 |
-| `browser_type` 不生效 | 改用 `browser_evaluate` + `execCommand` 或 React native setter |
-| 操作超时 | 重做 `browser_snapshot` 确认页面状态，重试 1 次 |
+| 输入不生效 | 改用复制粘贴或手动定位输入框，最多重试 1 次 |
+| 操作超时 | 重读 Computer Use 页面状态，重试 1 次 |
 
 ## 运行经验
 
 ### 文件上传关键点
 
-- Playwright MCP 的 `browser_file_upload` **不能直接调用**，必须先点击触发 file chooser
-- 正确序列：`browser_click`（上传区域）→ `browser_file_upload`（传入路径）
-- 不要用 `browser_evaluate` 让 `<input type="file">` 可见再上传——这不会触发 file chooser modal
+- 文件上传必须走当前可见 Chrome 的上传控件和系统文件选择器。
+- 若文件选择器无法被 Computer Use 操作，停止并请用户手动选择文件，不得切到自动化浏览器上传。
 
 ### 标题正文填写
 
-- E2E 测试验证：`browser_click` + `browser_type` 可以直接填写标题和正文
-- 标题输入框是标准 `<input>`，`browser_type` 使用 Playwright 的 `fill()` 方法
-- 正文区域也支持 `browser_type`，Playwright 会自动处理 contenteditable
+- 优先使用当前页面可见输入框。
+- 长正文建议复制粘贴，填完后用 Computer Use 读取页面状态做核对。
 
 ### 模型行为注意
 
 - 不要浪费轮次用 bash 搜索文件——如果 prompt 给了路径就直接用
-- 每步之后做 `browser_snapshot` 验证——确认操作确实已完成
+- 每步之后读取 Computer Use 窗口状态验证——确认操作确实已完成

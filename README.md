@@ -1,8 +1,8 @@
 # Xiaohongshu Skills
 
-一组用于 PilotDeck / Codex 类 agent 环境的小红书运营技能，覆盖选题、头图生成、登录态检查、发布前填充、合规审核和端到端编排测试。
+一组用于 Codex 环境的小红书运营技能，覆盖选题、头图生成、登录态检查、发布前填充、合规审核和复盘沉淀。
 
-> 这些 skills 依赖浏览器自动化能力。发布、审核、登录相关流程默认使用 browser-use MCP / Playwright，并且不会自动点击小红书的“发布”按钮。
+> 这些 skills 依赖 Computer Use 操作用户当前可见 Chrome。发布、审核、登录相关流程禁止使用 headless / Playwright / browser-use / 新建自动化浏览器会话访问小红书，并且不会自动点击小红书的“发布”按钮。
 
 ## Skills
 
@@ -14,34 +14,29 @@
 | `xiaohongshu-login` | 通过小红书创作者中心检查登录态，并引导扫码登录。 |
 | `xiaohongshu-publish` | 上传本地图片，填写标题和正文，停在发布按钮前等待人工确认。 |
 | `xiaohongshu-audit` | 读取发布页内容，检查标题、正文、图片和话题风险，必要时自动优化草稿。 |
-| `pilotdeck-xhs-e2e` | 验证 PilotDeck tokenSaver + autoOrchestrate 的端到端编排链路。 |
+| `codex-xhs-e2e` | Codex 小红书全链路端到端测试，验证搜索抓取、详情读取、文案产物和发布入口安全停靠。 |
 
 ## Install
 
-复制需要的 skill 到本地 PilotDeck skills 目录：
+复制需要的 skill 到 Codex skills 目录：
 
 ```bash
-mkdir -p ~/.pilotdeck/skills
-cp -R xhs-orchestrator ~/.pilotdeck/skills/
-cp -R brief-to-xhs-header ~/.pilotdeck/skills/
-cp -R xiaohongshu-ops ~/.pilotdeck/skills/
-cp -R xiaohongshu-login ~/.pilotdeck/skills/
-cp -R xiaohongshu-publish ~/.pilotdeck/skills/
-cp -R xiaohongshu-audit ~/.pilotdeck/skills/
-```
-
-如果要运行 E2E 测试，再复制：
-
-```bash
-cp -R pilotdeck-xhs-e2e ~/.pilotdeck/skills/
+mkdir -p ~/.codex/skills
+cp -R xhs-orchestrator ~/.codex/skills/
+cp -R brief-to-xhs-header ~/.codex/skills/
+cp -R xiaohongshu-ops ~/.codex/skills/
+cp -R xiaohongshu-login ~/.codex/skills/
+cp -R xiaohongshu-publish ~/.codex/skills/
+cp -R xiaohongshu-audit ~/.codex/skills/
+cp -R codex-xhs-e2e ~/.codex/skills/
 ```
 
 ## Requirements
 
-- PilotDeck 或兼容的 agent runtime
-- browser-use MCP / Playwright，用于小红书网页登录、浏览、上传和审核
+- Codex 或兼容的 agent runtime
+- Computer Use，用于操作用户当前可见 Chrome 完成小红书网页登录、浏览、上传和审核
 - Chrome 或 Chromium，用于头图渲染截图
-- Node.js 22+，仅 `pilotdeck-xhs-e2e` 测试脚本需要
+- Node.js 22+，用于部分本地渲染与素材处理脚本
 
 ## Privacy
 

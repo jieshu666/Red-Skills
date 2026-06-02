@@ -2,17 +2,20 @@
 
 ## 0.1 低 token 与快照约束
 
-- 优先 `browser_evaluate`，减少无意义 dump 与重复抓取。
-- 只在关键节点做 `browser_screenshot`：登录确认、到发布页、填写完成、发布前停顿。
+- 小红书站内访问只允许使用 Computer Use 操作用户当前可见 Chrome 窗口。
+- 禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。
+- 原因：headless/system Chrome 自动化曾触发小红书 `300012 IP存在风险`，存在账号风控风险。
+- 优先读取 Computer Use 窗口树，减少无意义 dump 与重复抓取。
+- 只在关键节点读取窗口状态或截图：登录确认、到发布页、填写完成、发布前停顿。
 - 每个动作最多重试 1 次；第二次失败改稳健路径并汇报。
 - 记录关键证据：账号名、页面状态、按钮可见、字数等，返回可执行信号。
 
 ## 0.2 浏览器稳定规则（最高优先）
 
-- 默认使用 PilotDeck 内置 browser-use MCP（Playwright）完成浏览器操作。
-- 每次动作前先确认浏览器连接正常（做一次 `browser_screenshot` 确认页面状态）。
-- 若出现浏览器连接异常，重试一次。
-- 连续 2 次点击/导航失败后改稳健路径（如直达点击改为 `browser_evaluate` 定位），不做盲重试。
+- 默认使用用户当前可见 Chrome，且通过 Computer Use 操作。
+- 每次动作前先用 Computer Use 确认 Chrome 当前页面状态。
+- 若 Computer Use 无法附着或页面不可操作，重试一次；仍不可用则停止并告知用户，不得切换 headless/Playwright 兜底。
+- 连续 2 次点击/导航失败后改稳健路径（如地址栏输入、页面 UI 点击、键盘导航），不做盲重试。
 
 ## 3.5 搜索并浏览（核心约束）
 
@@ -25,14 +28,14 @@
 
 ## 6.0 回放与降级
 
-- 若搜索结构变化先 `browser_screenshot` 更新 selector 再继续，不盲跑旧路径。
+- 若搜索结构变化先读取 Computer Use 状态或截图，再继续，不盲跑旧路径。
 - 关键页（创作页、探索页、用户页）尽量复用已打开 tab，不重复 `open`。
 - 先告诉用户“已达异常节点”，避免无意义继续操作导致误发。
 - 发布页关键动作（切 tab、上传、点击发布）失败时：
-  1) 先 `browser_screenshot` 确认页面状态
+  1) 先用 Computer Use 确认页面状态
   2) 同动作最多再试 1 次
   3) 仍失败则切稳健路径（同义入口/用户手动最后一击）
 - 轮播详情页抓图时，禁止取第一个 `.img-container`；必须优先抓取 `.swiper-slide-active:not(.swiper-slide-duplicate) .img-container img`。
 - 抓图后要做一次人工核对：检查 URL 末段 key 是否与用户指定封面一致（例如 `.../1040g3k...`）。不一致则重新抓取 active 图。
 - 图生图产物需要做“相似度体感检查”：若用户反馈元素过于雷同，切换到 style-only 提示词并重生，不争辩。
-- 涉及文件上传时，确认文件路径有效后使用 `browser_file_upload` 上传。
+- 涉及文件上传时，使用当前可见 Chrome 的系统文件选择器或页面上传控件完成；不得用 Playwright/file_upload 工具。

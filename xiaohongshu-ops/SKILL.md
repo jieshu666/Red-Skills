@@ -1,9 +1,9 @@
 ---
 name: xiaohongshu-ops
-description: "小红书相关操作，覆盖账号定位、选题研究、内容生产、发布执行与复盘修复的小红书全链路运营技能。凡是小红书的浏览/搜索/发布/评论任务，默认使用 PilotDeck 内置 browser-use MCP（Playwright）完成。"
+description: "小红书相关操作，覆盖账号定位、选题研究、内容生产、发布执行与复盘修复的小红书全链路运营技能。凡是小红书的浏览/搜索/发布/评论任务，只允许使用 Computer Use 操作用户当前可见 Chrome 窗口。"
 ---
 
-# PilotDeck 小红书运营技能（通用版）
+# 小红书运营技能（通用版）
 
 目标：构建可复用的“小红书运营”流程，让任何账号类型都能复用同一套动作框架。
 
@@ -30,9 +30,11 @@ description: "小红书相关操作，覆盖账号定位、选题研究、内容
 
 执行前先按 `references/xhs-runtime-rules.md` 中“运行规则”执行，优先遵循失败可复用顺序。
 
-- 固定使用 PilotDeck 内置 browser-use MCP（Playwright）完成浏览器操作。
-- 若 browser-use MCP 不可用：先执行一次轻量重试，仍不可用则进入故障引导，明确告知用户"当前浏览器工具未启用"，并引导用户在 `pilotdeck.yaml` 中配置 browser-use MCP server。
-- 以 `browser_evaluate` 为先，关键节点少量 `browser_screenshot`，单步动作最多重试一次。
+- **最高优先级安全约束：小红书站内访问只允许使用 Computer Use 操作用户当前可见 Chrome 窗口。**
+- **禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。**
+- 原因：headless/system Chrome 自动化曾触发小红书 `300012 IP存在风险`，存在账号风控风险。
+- 若 Computer Use 无法操作当前可见 Chrome，必须停止并说明阻塞，不得切换到 headless/Playwright 兜底。
+- 关键节点少量读取窗口状态或截图，单步动作最多重试一次。
 - 失败后保留已获结果，切稳健路径并汇报。
 
 ## 1) 技能默认行为（所有任务都遵循）
@@ -200,10 +202,11 @@ description: "小红书相关操作，覆盖账号定位、选题研究、内容
 
 ## 实操经验（持续有效）
 
-- **统一规则：所有浏览器操作一律通过 browser-use MCP（Playwright）完成。**
+- **统一规则：所有小红书站内浏览器操作一律通过 Computer Use 操作当前可见 Chrome 完成。**
+- **禁止为了抓取、登录、发布、审核而启动 headless/Playwright/Puppeteer/browser-use/系统 Chrome 自动化会话。**
 - 文字配图是稳定写入口，typed text 直接成为封面文案
 - 发布话题优先用 UI 选题，不建议纯文本粘贴大量 `#话题`
-- `browser_evaluate` 批量改写富文本时，尽量少改版式，避免丢失 topic entity
+- 通过 Computer Use 输入或粘贴富文本时，尽量少改版式，避免丢失 topic entity
 - 关键步骤前保留一次快照，可用于复盘与问题定位
 - `发布` 按钮可见 ≠ 发布成功；必须明确标注“到发布页停手”
 - 若出现新类型评论节奏问题，优先减少每小时回复密度而非提高频率

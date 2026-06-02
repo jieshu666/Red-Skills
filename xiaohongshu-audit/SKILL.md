@@ -1,6 +1,6 @@
 ---
 name: xiaohongshu-audit
-description: "小红书发布前审核技能。读取发布页当前内容，逐项检查标题/正文/图片/话题的合规与限流风险，输出审核报告。存在问题时直接在页面上修改。所有浏览器操作通过 browser-use MCP 完成。"
+description: "小红书发布前审核技能。读取发布页当前内容，逐项检查标题/正文/图片/话题的合规与限流风险，输出审核报告。存在问题时直接在页面上修改。小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome。"
 ---
 
 # 小红书发布前审核
@@ -9,15 +9,16 @@ description: "小红书发布前审核技能。读取发布页当前内容，逐
 
 ## 核心规则
 
-- **所有浏览器操作通过 browser-use MCP（Playwright）完成。**
+- **所有小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome 完成。**
+- **禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。**
 - **绝对不点击「发布」按钮。**
-- 每步最多重试 1 次，仍失败则 `browser_screenshot` 截图汇报。
+- 每步最多重试 1 次，仍失败则用 Computer Use 截图/窗口状态汇报。
 
 ## 执行约束（极其重要）
 
 **你必须通过调用 tool 来完成每一步操作。禁止在文本中"假装"已经完成了操作。**
 
-- 每一步都必须产生真实的 tool call（browser-use MCP、bash 等）。
+- 每一步都必须产生真实的 Computer Use tool call。
 - 在收到 tool 返回结果之前，不要声称该步骤已完成。
 - **每次只执行一步操作**，等待结果后再执行下一步。
 
@@ -25,19 +26,12 @@ description: "小红书发布前审核技能。读取发布页当前内容，逐
 
 ### Step 1: 读取发布页内容
 
-假定浏览器已经在发布编辑页（publish skill 已停在发布按钮前）。用 `browser_evaluate` 提取所有内容：
+假定浏览器已经在发布编辑页（publish skill 已停在发布按钮前）。用 Computer Use 读取当前 Chrome 窗口状态和可见内容：
 
-```javascript
-() => {
-  const title = (document.querySelector('#publisherInput input, input[placeholder*="标题"], .c-input_inner input') || {}).value || '';
-  const bodyEl = document.querySelector('.ql-editor, [contenteditable=true].ProseMirror, div[contenteditable="true"]');
-  const body = bodyEl ? bodyEl.innerText : '';
-  const imgs = document.querySelectorAll('.img-container img, .upload-item img, [class*=upload] img, [class*=cover] img').length;
-  return JSON.stringify({title, body, imgs});
-}
-```
-
-如果返回为空或 title/body 为空，做一次 `browser_screenshot` 查看页面状态，手动从截图中读取内容。
+1. 调用 `get_app_state("Google Chrome")`。
+2. 从窗口树和截图中读取标题、正文、图片缩略图数量、发布按钮状态。
+3. 如果可见内容不足，用滚动、点击输入框、全选复制等可见 Chrome 操作补充读取。
+4. 不得使用 `browser_evaluate`、DOM selector、Playwright 或 headless 自动化提取页面内容。
 
 ### Step 2: 文本审核
 
@@ -64,7 +58,7 @@ description: "小红书发布前审核技能。读取发布页当前内容，逐
 
 ### Step 3: 图片审核
 
-做一次 `browser_screenshot` 查看已上传图片。
+用 Computer Use 截图或窗口状态查看已上传图片。
 
 从截图中观察图片缩略图，检查：
 - 🔴 二维码、Logo/水印、其他平台水印（抖音/快手/微博）
@@ -106,32 +100,14 @@ description: "小红书发布前审核技能。读取发布页当前内容，逐
 如果存在 🔴 或 🟡 问题，**直接在页面上修改**，无需等待用户确认（🔴 必须改，🟡 自动优化）。
 
 #### 修改标题
-用 `browser_evaluate` 直接覆盖（和 publish skill 相同方式）：
 
-```javascript
-() => {
-  const el = document.querySelector('#publisherInput input, input[placeholder*="标题"], .c-input_inner input');
-  if (!el) return 'not found';
-  const nativeSet = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-  nativeSet.call(el, '修改后的标题');
-  el.dispatchEvent(new Event('input', {bubbles: true}));
-  return 'title updated';
-}
-```
+用 Computer Use 点击标题输入框，使用键盘全选并输入/粘贴修改后的标题。
 
 #### 修改正文
-先用 `browser_click` 点击正文区聚焦，然后全选并输入新内容：
 
-1. `browser_click` 聚焦正文区（selector: `.ql-editor, [contenteditable=true]`）
-2. 全选现有内容（`browser_evaluate` 执行 `document.execCommand('selectAll')`）
-3. 用 `browser_evaluate` 插入新文本：
+用 Computer Use 点击正文区，使用键盘全选并输入/粘贴修改后的正文。
 
-```javascript
-() => {
-  document.execCommand('insertText', false, '修改后的正文内容');
-  return 'body updated';
-}
-```
+如果输入框不稳定，最多重试一次；仍失败则停止并提示用户手动修改，不得改用 DOM 注入或 Playwright。
 
 #### 修改后重新验证
 修改完成后，回到 Step 1 重新提取内容并审核，直到所有 🔴 清除。
@@ -159,24 +135,23 @@ description: "小红书发布前审核技能。读取发布页当前内容，逐
 
 | 故障 | 处理 |
 |------|------|
-| 发布页提取失败 | `browser_screenshot` 截图，从中读取内容 |
-| 不在发布页 | 尝试 `browser_navigate` 打开 `https://creator.xiaohongshu.com/publish/publish` |
-| `browser_screenshot` 失败 | 标注「⚠️ 无法审核，建议人工确认」 |
-| `browser_evaluate` 返回空值 | 做 `browser_screenshot` 查看实际页面状态，可能 DOM 结构有变化 |
+| 发布页提取失败 | 用 Computer Use 截图/窗口树读取；仍失败则建议人工确认 |
+| 不在发布页 | 用当前可见 Chrome 地址栏打开 `https://creator.xiaohongshu.com/publish/publish` |
+| Computer Use 截图失败 | 标注「⚠️ 无法审核，建议人工确认」 |
+| 页面内容不可见 | 通过滚动、点击输入框、复制可见文本补充读取；不得使用 DOM 注入 |
 
 ## 运行经验
 
 ### 审核步骤的模型行为
 
-- 审核是最容易被模型"跳过"的步骤——Opus 系模型倾向于直接在文本中输出审核结论而不先调 evaluate 提取内容
-- **必须先通过 browser_evaluate tool call 提取实际页面内容**，再基于提取结果做审核判断
-- 如果 evaluate 提取的 title/body 为空字符串，说明 DOM selector 不匹配，此时做 screenshot 手动从中读取
+- 审核是最容易被模型"跳过"的步骤——模型倾向于直接在文本中输出审核结论而不先读取页面内容。
+- **必须先通过 Computer Use tool call 读取实际页面内容**，再基于提取结果做审核判断。
+- 如果窗口状态读取不到 title/body，说明页面焦点或可见区域不对，此时用截图、滚动、点击输入框等可见操作补充读取。
 
 ### 修改操作的可靠性
 
-- 自动修改标题/正文后，**必须再次 evaluate 验证修改是否生效**
-- ProseMirror 编辑器的 `execCommand('insertText')` 在某些版本不触发内部状态更新，导致看似修改成功但提交时仍是旧内容
-- 如果验证发现修改未生效，用 `browser_click` → 全选 → `browser_type` 备用方案
+- 自动修改标题/正文后，**必须再次用 Computer Use 读取页面状态验证修改是否生效**。
+- 富文本编辑器可能吞掉键盘输入，优先用复制粘贴；如果验证发现修改未生效，重试一次后停手提示用户。
 
 ### 修改操作的顺序
 
