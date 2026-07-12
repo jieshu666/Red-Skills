@@ -1,18 +1,28 @@
 ---
 name: xiaohongshu-audit
-description: "小红书发布前审核技能。读取发布页当前内容，逐项检查标题/正文/图片/话题的合规与限流风险，输出审核报告。存在问题时直接在页面上修改。小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome。"
+description: "小红书发布前审核技能。读取发布页当前内容，逐项检查标题/正文/图片/话题的合规与限流风险，输出审核报告。存在问题时直接在页面上修改。站内操作按通道优先级（本地有 OpenCLI 用 OpenCLI，否则 Codex 用 Computer Use，都没有则引导安装 OpenCLI）操作用户当前可见、已登录的 Chrome。"
 ---
 
 # 小红书发布前审核
 
 读取发布页 → 提取内容 → 逐项审核 → 输出报告 → 有问题就修改。**绝不点击「发布」按钮。**
 
+## 浏览器通道（最高优先，每次站内操作前先判定）
+
+读取发布页、修改标题正文等所有站内操作，必须操作**用户当前可见、已登录**的 Chrome。按顺序三选一：
+
+1. **本地装了 OpenCLI → 走 OpenCLI（首选）**：`command -v opencli` 命中即用；`opencli doctor` 确认扩展已连上 Chrome，再用 `opencli browser main <state|navigate|click|type|verify>` 读取和修改发布页（用法见 `opencli-browser` 技能 / `opencli browser --help`）。OpenCLI 经扩展接管你**现有**登录态 Chrome，非新建会话，允许。
+2. **没 OpenCLI 但在 Codex（有 Computer Use）→ 走 Computer Use**：用 Computer Use 读状态 / 点击 / 输入操作当前可见 Chrome（下文步骤即此通道）。
+3. **既没 OpenCLI 又没 Computer Use（非 Codex 驱动）→ 停手，引导装 OpenCLI**：参考 <https://github.com/jackwener/opencli/> —— 装 OpenCLIApp（<https://opencli.info/download>）或 `npm i -g @jackwener/opencli`（Node≥20），再装浏览器扩展，`opencli doctor` 验证；装好后回到第 1 层。
+
+> **下文步骤以 Computer Use 通道书写**；若当前是 OpenCLI 通道，把每处「用 Computer Use 读取/点击/输入」替换为等价的 `opencli browser main state / click / type`（读取页面内容也用 `state`，不要用 DOM 注入 / evaluate）。
+
 ## 核心规则
 
-- **所有小红书站内操作只允许通过 Computer Use 操作用户当前可见 Chrome 完成。**
-- **禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。**
+- **站内操作只走上面选定的通道（OpenCLI 或 Computer Use）操作用户当前可见、已登录的 Chrome。**
+- **始终禁止 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书**（曾触发 `300012 IP存在风险`）；OpenCLI / Computer Use 操作的是已登录可见 Chrome，不在此列。
 - **绝对不点击「发布」按钮。**
-- 每步最多重试 1 次，仍失败则用 Computer Use 截图/窗口状态汇报。
+- 每步最多重试 1 次，仍失败则用选定通道截图/页面状态汇报。
 
 ## 执行约束（极其重要）
 

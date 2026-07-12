@@ -31,9 +31,12 @@ Output PNG will be at `./xhs-output/output.png` (direct mode) or `/tmp/xhs-works
 
 ## Browser safety
 
-For Xiaohongshu pages, use Computer Use with the user's currently visible Chrome
-only. Do not start Chrome headless, Playwright, Puppeteer, browser-use, system
-Chrome automation, or any new automated browser session.
+For Xiaohongshu pages, operate the user's currently visible, logged-in Chrome
+through the selected channel — priority: **OpenCLI** if installed (`command -v
+opencli`), else **Computer Use** in Codex, else stop and guide the user to install
+OpenCLI (see <https://github.com/jackwener/opencli/>). Do not start Chrome
+headless, Playwright, Puppeteer, browser-use, system Chrome automation, or any
+new automated browser session.
 
 For non-Xiaohongshu local rendering, prefer the runtime's available artifact or
 image rendering workflow. If unavailable, fall back to a manual preview instead

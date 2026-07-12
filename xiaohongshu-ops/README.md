@@ -6,7 +6,7 @@
 
 小红书自动运营 Skill，用于在 Codex 中辅助运营小红书账号，帮你分析、选题、创作、复盘、复刻
 
-基于 Computer Use 操作用户当前可见 Chrome，第一次需要扫码登录，后续复用当前 Chrome 登录态；不得使用 headless/Playwright/browser-use 访问小红书
+操作用户当前可见、已登录的 Chrome（浏览器通道按优先级：本地有 OpenCLI 用 OpenCLI，否则 Codex 用 Computer Use，都没有则先按 <https://github.com/jackwener/opencli/> 安装 OpenCLI），第一次需要扫码登录，后续复用当前 Chrome 登录态；不得使用 headless/Playwright/browser-use/新建自动化会话访问小红书
 
 ## What's New
 - **03.19**：重点转向AI辅助创作和分析，新增`推荐流分析`,`账号分析`,`选题灵感`,`知识库`

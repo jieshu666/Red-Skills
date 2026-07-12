@@ -1,8 +1,8 @@
 # Xiaohongshu Skills
 
-一组用于 Codex 环境的小红书运营技能，覆盖选题、头图生成、登录态检查、发布前填充、合规审核和复盘沉淀。
+一组小红书运营技能，覆盖选题、头图生成、登录态检查、发布前填充、合规审核和复盘沉淀。可在 Codex、Claude Code 等 agent runtime 中使用。
 
-> 这些 skills 依赖 Computer Use 操作用户当前可见 Chrome。发布、审核、登录相关流程禁止使用 headless / Playwright / browser-use / 新建自动化浏览器会话访问小红书，并且不会自动点击小红书的“发布”按钮。
+> **浏览器通道（每次站内操作前先判定）**：这些 skills 操作用户当前可见、已登录的 Chrome，按优先级择一——① **本地装了 OpenCLI 就用 OpenCLI**（经浏览器扩展接管你现有登录态 Chrome，通用于任意 runtime）；② 否则 **在 Codex 中用 Computer Use**；③ 两者都没有则**先引导你安装 OpenCLI**（参考 <https://github.com/jackwener/opencli/>）。发布、审核、登录相关流程**始终禁止** headless / Playwright / browser-use / 新建自动化浏览器会话访问小红书（曾触发 `300012 IP存在风险`；OpenCLI 与 Computer Use 操作的是已登录可见 Chrome，不在此列），并且**不会自动点击**小红书的“发布”按钮。
 
 ## Skills
 
@@ -33,10 +33,13 @@ cp -R codex-xhs-e2e ~/.codex/skills/
 
 ## Requirements
 
-- Codex 或兼容的 agent runtime
-- Computer Use，用于操作用户当前可见 Chrome 完成小红书网页登录、浏览、上传和审核
-- Chrome 或 Chromium，用于头图渲染截图
-- Node.js 22+，用于部分本地渲染与素材处理脚本
+- Agent runtime：Codex、Claude Code 或兼容 runtime
+- 小红书站内浏览器通道（按优先级，至少具备其一）：
+  - **OpenCLI**（首选，任意 runtime 通用）—— 经浏览器扩展操作你已登录的可见 Chrome。安装参考 <https://github.com/jackwener/opencli/>：OpenCLIApp（<https://opencli.info/download>）或 `npm i -g @jackwener/opencli`（Node ≥ 20）＋ Browser Bridge 扩展，`opencli doctor` 验证
+  - **Computer Use**（Codex 等提供时的兜底）—— 操作用户当前可见 Chrome 完成登录、浏览、上传和审核
+  - 两者都没有时，skill 会先引导你安装 OpenCLI 再继续
+- Chrome 或 Chromium（登录态可见窗口 + 头图渲染截图）
+- Node.js 20+（OpenCLI 需 Node ≥ 20；头图渲染与素材处理脚本建议 22+）
 
 ## Privacy
 

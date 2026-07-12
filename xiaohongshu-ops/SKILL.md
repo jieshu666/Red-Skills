@@ -1,6 +1,6 @@
 ---
 name: xiaohongshu-ops
-description: "小红书相关操作，覆盖账号定位、选题研究、内容生产、发布执行与复盘修复的小红书全链路运营技能。凡是小红书的浏览/搜索/发布/评论任务，只允许使用 Computer Use 操作用户当前可见 Chrome 窗口。"
+description: "小红书相关操作，覆盖账号定位、选题研究、内容生产、发布执行与复盘修复的小红书全链路运营技能。凡是小红书的浏览/搜索/发布/评论任务，都按通道优先级（本地有 OpenCLI 用 OpenCLI，否则 Codex 用 Computer Use，两者都没有则引导安装 OpenCLI）操作用户当前可见、已登录的 Chrome。"
 ---
 
 # 小红书运营技能（通用版）
@@ -28,13 +28,12 @@ description: "小红书相关操作，覆盖账号定位、选题研究、内容
 
 ## 0) 启动与环境校验（所有任务都遵循）
 
-执行前先按 `references/xhs-runtime-rules.md` 中“运行规则”执行，优先遵循失败可复用顺序。
+执行前先按 `references/xhs-runtime-rules.md` 中“运行规则”执行（尤其 `§0.0 浏览器通道选择` 与 `§0.3 通道动作映射 & OpenCLI 安装引导`），优先遵循失败可复用顺序。
 
-- **最高优先级安全约束：小红书站内访问只允许使用 Computer Use 操作用户当前可见 Chrome 窗口。**
-- **禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。**
-- 原因：headless/system Chrome 自动化曾触发小红书 `300012 IP存在风险`，存在账号风控风险。
-- 若 Computer Use 无法操作当前可见 Chrome，必须停止并说明阻塞，不得切换到 headless/Playwright 兜底。
-- 关键节点少量读取窗口状态或截图，单步动作最多重试一次。
+- **最高优先级安全约束：小红书站内访问必须操作用户当前可见、已登录的 Chrome，按 `§0.0` 三层通道择一——① 本地有 OpenCLI 走 OpenCLI；② 否则 Codex 环境走 Computer Use；③ 两者都没有则先引导用户按 <https://github.com/jackwener/opencli/> 安装 OpenCLI 再继续。**
+- **始终禁止 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书**（曾触发 `300012 IP存在风险`）；OpenCLI / Computer Use 操作的都是已登录可见 Chrome，不在此列。
+- 若选定通道无法操作当前可见 Chrome，重试一次仍不行则停止并说明阻塞，不得切换到 headless/Playwright 兜底。
+- 关键节点少量读取页面状态或截图，单步动作最多重试一次。
 - 失败后保留已获结果，切稳健路径并汇报。
 
 ## 1) 技能默认行为（所有任务都遵循）
@@ -202,8 +201,8 @@ description: "小红书相关操作，覆盖账号定位、选题研究、内容
 
 ## 实操经验（持续有效）
 
-- **统一规则：所有小红书站内浏览器操作一律通过 Computer Use 操作当前可见 Chrome 完成。**
-- **禁止为了抓取、登录、发布、审核而启动 headless/Playwright/Puppeteer/browser-use/系统 Chrome 自动化会话。**
+- **统一规则：所有小红书站内浏览器操作按 `§0.0` 选定的通道（OpenCLI 或 Computer Use）操作当前可见、已登录 Chrome 完成。**
+- **禁止为了抓取、登录、发布、审核而启动 headless/Playwright/Puppeteer/browser-use/系统 Chrome 自动化/新建自动化浏览器会话。**
 - 文字配图是稳定写入口，typed text 直接成为封面文案
 - 发布话题优先用 UI 选题，不建议纯文本粘贴大量 `#话题`
 - 通过 Computer Use 输入或粘贴富文本时，尽量少改版式，避免丢失 topic entity

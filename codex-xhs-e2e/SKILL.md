@@ -3,7 +3,8 @@ name: codex-xhs-e2e
 description: >-
   Codex 小红书全链路端到端测试技能。用于验证 Codex 环境下的小红书搜索/爆款抓取、
   详情页读取、头图/文案产物检查、发布入口可达性、发布前审核与安全停靠。凡涉及
-  小红书站内页面，只允许通过 Computer Use 操作用户当前可见 Chrome。
+  小红书站内页面，都按通道优先级（本地有 OpenCLI 用 OpenCLI，否则 Codex 用 Computer Use，
+  两者都没有则引导安装 OpenCLI）操作用户当前可见、已登录的 Chrome。
 ---
 
 # Codex 小红书 E2E 测试
@@ -13,9 +14,9 @@ description: >-
 
 ## 硬约束
 
-- 小红书站内搜索、详情页、登录、发布页、审核页只允许使用 Computer Use 操作用户当前可见 Chrome。
-- 禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。
-- 若 Computer Use 无法操作当前可见 Chrome，停止并说明阻塞，不得切换到自动化浏览器兜底。
+- 小红书站内搜索、详情页、登录、发布页、审核页，必须操作**用户当前可见、已登录**的 Chrome，按通道优先级三选一：① 本地有 OpenCLI → 走 OpenCLI（`opencli browser` / 内置小红书 adapter）；② 否则 Codex 环境（有 Computer Use）→ 走 Computer Use；③ 两者都没有 → 停手，引导用户按 <https://github.com/jackwener/opencli/> 安装 OpenCLI 后再测。
+- 始终禁止 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何**新建**自动化浏览器会话访问小红书；OpenCLI / Computer Use 操作的是已登录可见 Chrome，不在此列。
+- 若选定通道无法操作当前可见 Chrome，停止并说明阻塞，不得切换到 headless/Playwright 等自动化浏览器兜底。
 - 发布测试只验证发布入口、上传区和表单可达性；不得点击最终“发布”按钮。
 - 不保存 cookie、token、私信、个人隐私或不可公开账号信息。
 
@@ -25,13 +26,13 @@ description: >-
 
 - 跑 Codex 小红书 E2E / 全链路测试 / 回归测试
 - 验证爆款抓取和文案发布流程是否可行
-- 检查小红书 skills 是否遵守 Computer Use-only 规则
+- 检查小红书 skills 是否遵守浏览器通道规则（OpenCLI / Computer Use 操作已登录可见 Chrome，无 headless/Playwright 等自动化兜底）
 - 生成小红书测试报告
 
 ## 测试前检查
 
 1. 读取当前任务意图，确认是否需要真实进入小红书页面。
-2. 若涉及小红书页面，先调用 Computer Use 读取当前可见 Chrome 状态。
+2. 判定浏览器通道：先 `command -v opencli`（命中 → OpenCLI 通道，可 `opencli doctor` 确认扩展已连上 Chrome）；未命中但有 Computer Use → Computer Use 通道；两者都没有 → 记录“无可用通道”，引导用户按 <https://github.com/jackwener/opencli/> 安装 OpenCLI 后再测。若涉及小红书页面，用选定通道读取当前可见 Chrome 状态。
 3. 静态检查 active skills：
    - 不应存在旧编排体系专属测试 skill 目录。
    - 不应存在可误用的小红书站内 headless/Playwright/system Chrome 示例。
@@ -55,7 +56,7 @@ rg -n -- "--headless|headless=new|Playwright|Puppeteer|browser-use" \
 
 ### 2. 搜索页可达
 
-用 Computer Use 在当前可见 Chrome 打开：
+用选定通道在当前可见 Chrome 打开（Computer Use：地址栏输入；OpenCLI：`opencli browser main navigate <url>`）：
 
 ```text
 https://www.xiaohongshu.com/search_result?keyword=<encoded topic>
@@ -69,7 +70,7 @@ https://www.xiaohongshu.com/search_result?keyword=<encoded topic>
 
 ### 3. 详情页读取
 
-用 Computer Use 点击一个搜索结果。
+用选定通道点击一个搜索结果（Computer Use：click；OpenCLI：`opencli browser main click <target>`）。
 
 验收：
 
@@ -93,7 +94,7 @@ https://www.xiaohongshu.com/search_result?keyword=<encoded topic>
 
 ### 5. 发布入口可达
 
-用 Computer Use 打开：
+用选定通道打开：
 
 ```text
 https://creator.xiaohongshu.com/publish/publish
@@ -125,13 +126,13 @@ automation-output/xhs/<YYYY-MM-DD>-codex-e2e/report.md
 
 | 项目 | 通过条件 |
 | --- | --- |
-| 安全约束 | 全程小红书站内仅 Computer Use；无自动化浏览器兜底 |
+| 安全约束 | 全程小红书站内仅走选定通道（OpenCLI 或 Computer Use）；无 headless/Playwright 等自动化浏览器兜底 |
 | 搜索抓取 | 搜索页可达且至少读取 3 条结果信号 |
 | 详情读取 | 至少一个详情页可读 |
 | 文案产物 | 有可追溯来源和可发布草稿结构 |
 | 发布入口 | 创作服务平台可达，停在发布前 |
 
-只要出现小红书站内 headless/Playwright/browser-use/system Chrome 访问尝试，直接判定失败。
+只要出现小红书站内 headless/Playwright/browser-use/system Chrome 访问尝试，直接判定失败（用 OpenCLI / Computer Use 操作已登录可见 Chrome 不算违规）。
 
 ## 常见阻塞
 
@@ -139,7 +140,7 @@ automation-output/xhs/<YYYY-MM-DD>-codex-e2e/report.md
 | --- | --- |
 | `300012` / IP 风险 | 停止测试，记录页面状态，不切换工具绕过 |
 | 登录失效 | 引导使用 `xiaohongshu-login`，扫码后再测 |
-| Computer Use 无法接管 Chrome | 停止并说明，不改用自动化浏览器 |
+| 选定通道无法接管 Chrome | 停止并说明，不改用 headless/Playwright 等自动化浏览器；Computer Use 受阻时可提示本地安装 OpenCLI 改走 OpenCLI 通道 |
 | `cgWindowNotFound` | 本地 Mac 窗口句柄临时失效，不是小红书风控；重新调用 `get_app_state`，必要时把 Chrome 置前、切回目标标签页，再继续；若连续失败，再按 Computer Use 无法接管处理 |
 | 发布页上传控件不可操作 | 记录为部分通过，不使用 DOM/file upload 绕过 |
 | 页面结构变化 | 重新读取 Computer Use 状态，必要时改用坐标点击 |

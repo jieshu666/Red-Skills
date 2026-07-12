@@ -26,7 +26,7 @@
 
 ## 2. 采样流程
 
-1. 使用 Computer Use 操作用户当前可见 Chrome 打开账号主页
+1. 用选定通道（见 SKILL §0 / `xhs-runtime-rules.md` §0.0：OpenCLI 或 Computer Use）操作用户当前可见、已登录 Chrome 打开账号主页
 2. 先确认主页信息可见：头像、昵称、简介、粉丝量、获赞收藏总量
 3. 采样最近 `9-15` 篇内容，优先记录这些字段：
    - `title`

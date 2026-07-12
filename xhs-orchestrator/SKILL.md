@@ -11,11 +11,17 @@ description: >-
 
 收到用户话题后，先交互确认需求，再编排执行。**不要假设用户想要什么，要问。**
 
-## 小红书站内安全约束
+## 小红书站内浏览器通道（最高优先，每次站内操作前先判定）
 
-- 小红书站内搜索、详情页浏览、登录、发布、审核只允许使用 Computer Use 操作用户当前可见 Chrome。
-- 禁止使用 headless browser、Playwright、Puppeteer、browser-use MCP、Node REPL 浏览器自动化、系统 Chrome 自动化脚本或任何新建自动化浏览器会话访问小红书。
-- 若 Computer Use 无法操作当前 Chrome，停止并说明阻塞；不得切换到 headless/Playwright 兜底。
+小红书站内搜索、详情、登录、发布、审核，必须操作**用户当前可见、已登录**的 Chrome。按顺序三选一：
+
+1. **本地装了 OpenCLI → 走 OpenCLI（首选）**：`command -v opencli` 命中即用；读取类优先内置小红书 adapter（`opencli list` 查命令），驱动页面用 `opencli browser main <state|navigate|click|type|verify>`（用法见 `opencli-browser` 技能 / `opencli browser --help`）。OpenCLI 经扩展接管你**现有**登录态 Chrome，非新建会话，允许。
+2. **没 OpenCLI 但在 Codex（有 Computer Use）→ 走 Computer Use**：用 Computer Use 操作当前可见 Chrome。
+3. **既没 OpenCLI 又没 Computer Use（非 Codex 驱动）→ 停手，引导装 OpenCLI**：参考 <https://github.com/jackwener/opencli/> —— 装 OpenCLIApp（<https://opencli.info/download>）或 `npm i -g @jackwener/opencli`（Node≥20）+ 浏览器扩展，`opencli doctor` 验证。
+
+**始终禁止** headless / Playwright / Puppeteer / browser-use / 新建自动化浏览器会话访问小红书（曾触发 `300012 IP存在风险`）；OpenCLI / Computer Use 操作的是已登录可见 Chrome，不在此列。任何通道**都不自动点「发布」**。若选定通道无法操作当前 Chrome，重试一次仍不行则停止并说明阻塞，不切 headless/Playwright 兜底。
+
+> **编排模式下**：判定出的通道要写进子 agent 的 prompt（子 agent 看不到你的判定过程）。下文模板里的「用 Computer Use …」为 Computer Use 通道示例；OpenCLI 通道换成等价的 `opencli browser main state / navigate / click / type`。
 
 ## 子技能清单
 
@@ -73,8 +79,8 @@ router 已将你切换为编排主 agent——你不能直接执行 `bash`、`we
 步骤 4. 从搜索结果中选 1 个最有代表性的非小红书 URL，可按普通网页素材规则截图。
         如果代表性 URL 属于 xiaohongshu.com / creator.xiaohongshu.com：
         - 禁止用 bash、headless、Playwright、系统 Chrome 自动化截图或访问
-        - 必须改用 Computer Use 操作用户当前可见 Chrome
-        - 如果当前不可用，跳过截图，但 posts.md 必须保留文字素材
+        - 必须改用选定通道（本地有 OpenCLI 用 `opencli browser`，否则 Codex 用 Computer Use）操作用户当前可见、已登录 Chrome
+        - 如果两种通道都不可用，跳过截图，但 posts.md 必须保留文字素材
 步骤 5. 回复文件路径和截图数量
 
 关键约束（违反则任务失败）：
@@ -175,9 +181,11 @@ posts.md 格式：
 - 标题: {title}
 - 正文: {body}
 
+先做通道判定：`command -v opencli` 命中 → 用 OpenCLI（`opencli browser main state/navigate/click/type`）；未命中但有 Computer Use → 用 Computer Use；两者都没有 → 停手并提示按 https://github.com/jackwener/opencli/ 安装 OpenCLI。下文步骤以 Computer Use 通道示例，OpenCLI 通道用等价原语替换。
+
 严格按以下步骤操作，每步必须调用真实 tool：
 
-步骤 1. 用 Computer Use 读取当前可见 Chrome 状态
+步骤 1. 用选定通道读取当前可见 Chrome 状态
 步骤 2. 在当前 Chrome 地址栏打开 https://creator.xiaohongshu.com/publish/publish
 步骤 3. 再次读取窗口状态，确认页面已加载且已登录
         如果 URL 含 "login" 或看到登录/二维码 → 未登录，终止并报告
@@ -190,8 +198,8 @@ posts.md 格式：
 
 关键约束（违反则任务失败）：
 - 绝对不要点击「发布」按钮
-- 小红书站内操作只允许 Computer Use 操作当前可见 Chrome
-- 禁止使用 headless/Playwright/Puppeteer/browser-use/Node REPL 浏览器自动化/系统 Chrome 自动化访问小红书
+- 小红书站内操作按通道优先级操作当前可见、已登录 Chrome：本地有 OpenCLI 用 `opencli browser`，否则（Codex）用 Computer Use
+- 禁止使用 headless/Playwright/Puppeteer/browser-use/Node REPL 浏览器自动化/系统 Chrome 自动化/新建自动化会话访问小红书
 - 不要用 bash 搜索文件，图片路径已确认存在
 - 最多 12 次 tool call
 ```
@@ -409,7 +417,7 @@ Agent：好的，开始发布流程。
 
 ### 关键教训
 
-1. **小红书站内只走 Computer Use**：复用用户当前可见 Chrome 登录态，避免新自动化会话触发风控
+1. **小红书站内只走选定通道（OpenCLI 或 Computer Use）**：都复用用户当前可见 Chrome 登录态，避免新自动化会话触发风控
 2. **页面操作前先确认状态**：用 Computer Use 窗口树/截图确认页面、按钮、输入框和上传区域
 3. **单步执行原则**：每次只执行一个 tool call，等返回后再下一步
 
@@ -420,7 +428,7 @@ Agent：好的，开始发布流程。
 1. **先交互后执行** —— 收到话题后先询问用户需求，不直接开始
 2. **绝对不自动点击「发布」按钮** —— 所有路径停在发布按钮前
 3. **文案必须用户确认** —— 自动生成的标题/正文展示给用户确认后才发布
-4. **所有小红书站内浏览器操作通过 Computer Use 操作当前可见 Chrome** —— 不使用 headless/Playwright/browser-use/新建自动化浏览器会话
+4. **所有小红书站内浏览器操作按通道优先级操作当前可见、已登录 Chrome**（本地有 OpenCLI 用 OpenCLI，否则 Codex 用 Computer Use，都没有则引导安装 OpenCLI）—— 不使用 headless/Playwright/browser-use/新建自动化浏览器会话
 5. **每步真实 tool call** —— 禁止文本中假装已完成操作
 
 ### 编排模式
