@@ -60,13 +60,16 @@ Two primary methods — use whichever fits the source better.
 
 ### Method A: Visible Chrome Screenshot
 
-For web page screenshots, use Computer Use to operate the user's currently
-visible Chrome window. Do not start Chrome headless, Playwright, Puppeteer,
-browser-use, or any new automated browser session for Xiaohongshu pages.
+For Xiaohongshu pages, operate the user's currently visible, logged-in Chrome
+through the **selected channel** (priority: use **OpenCLI** if `command -v opencli`
+succeeds — `opencli browser` primitives; else **Computer Use** in Codex; else stop
+and guide the user to install OpenCLI per <https://github.com/jackwener/opencli/>).
+Never start Chrome headless, Playwright, Puppeteer, browser-use, or any new
+automated browser session for Xiaohongshu pages.
 
 For non-Xiaohongshu public pages, prefer existing safe screenshot utilities in
-the runtime when available; otherwise use visible Chrome through Computer Use or
-skip the screenshot and preserve text/source notes.
+the runtime when available; otherwise use visible Chrome through the selected
+channel or skip the screenshot and preserve text/source notes.
 
 **Screenshot completeness rules (CRITICAL — source screenshots must be fully visible):**
 
@@ -148,7 +151,9 @@ When the brief specifies a topic (not a specific URL/account):
 
 1. **Search** — use the available web search tool
    - As last resort: `bash` with `curl` to search API directly
-2. **Screenshot** — use Chrome headless (Method A) on the best URLs from results
+2. **Screenshot** — screenshot the best result URLs via **Method A**: Xiaohongshu
+   URLs go through the selected channel (OpenCLI / Computer Use — never headless);
+   non-Xiaohongshu pages may use the runtime's screenshot utilities
 3. **Extract** — pull key quotes/numbers from search results for overlay text
 
 ### Download Additional Assets
